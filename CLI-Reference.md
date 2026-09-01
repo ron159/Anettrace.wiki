@@ -1,6 +1,8 @@
 # CLI 完整参考
 
-以下内容对应 `Anettrace 0.6.0` 正式版实际 `-h`。示例统一使用 `anettrace`；源码构建时可替换为 `./src/anettrace`，Android 上可替换为 `/data/local/tmp/anettrace`。
+以下内容对应 `Anettrace 0.6.1` 正式版实际 `-h`。示例统一使用 `anettrace`；源码构建时可替换为 `./src/anettrace`，Android 上可替换为 `/data/local/tmp/anettrace`。
+
+帮助页末尾还会显示版权、作者 `ron` 和项目地址 `https://github.com/ron159/Anettrace`；本页其余章节按当前公开参数及组合语义整理。
 
 ## 基本语法
 

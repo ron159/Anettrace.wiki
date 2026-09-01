@@ -1,1 +1,1 @@
-适用于 **Anettrace v0.6.0**（`fab1ae6`） · [Release](https://github.com/ron159/Anettrace/releases/tag/v0.6.0) · [源码](https://github.com/ron159/Anettrace/tree/v0.6.0) · [反馈问题](https://github.com/ron159/Anettrace/issues)
+适用于 **Anettrace v0.6.1**（`b0d70a8`） · [Release](https://github.com/ron159/Anettrace/releases/tag/v0.6.1) · [源码](https://github.com/ron159/Anettrace/tree/v0.6.1) · [反馈问题](https://github.com/ron159/Anettrace/issues)

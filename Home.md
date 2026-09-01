@@ -2,7 +2,18 @@
 
 Anettrace 是面向 Linux 与已 root Android 设备的 eBPF 网络诊断工具。它可以从内核中追踪报文、Socket 和网络函数，也可以统计线程流量、生成 Perfetto 时间线，并对 Android 应用的 TCP 主动建连进行根因分析。
 
-> 本 Wiki 按 `v0.6.0`（commit `fab1ae6`）的正式版 `-h`、源码参数校验和主机工具编写。先在目标设备执行 `anettrace --version` 与 `anettrace -h`，确认二进制和文档版本一致。
+> 本 Wiki 按 `v0.6.1`（commit `b0d70a8`）的正式版 `-h`、源码参数校验和主机工具编写。先在目标设备执行 `anettrace --version` 与 `anettrace -h`，确认二进制和文档版本一致。
+
+## v0.6.1 更新
+
+`v0.6.1` 是兼容性和诊断效率更新，原有命令用法保持不变：
+
+- 修复 iptables 名称写入事件缓冲区时的大小与内核兼容问题；
+- 缓存 `/proc/kallsyms` 查询结果，避免重复扫描内核符号；
+- 保护较新内核上的 TCP timer 字段读取，减少字段缺失导致的 BPF 加载异常；
+- `anettrace -h` 现在显示作者 `ron` 和项目 GitHub 地址。
+
+完整发布说明见 [v0.6.1 Release Notes](https://github.com/ron159/Anettrace/blob/v0.6.1/docs/releases/v0.6.1.md)。
 
 ## 先按目标选择入口
 
@@ -68,6 +79,6 @@ adb pull /data/local/tmp/browser-network.pftrace .
 
 ## 版本与下载
 
-- [Anettrace v0.6.0 Release](https://github.com/ron159/Anettrace/releases/tag/v0.6.0)
+- [Anettrace v0.6.1 Release](https://github.com/ron159/Anettrace/releases/tag/v0.6.1)
 - [项目源码](https://github.com/ron159/Anettrace)
-- [v0.6.0 对应源码](https://github.com/ron159/Anettrace/tree/v0.6.0)
+- [v0.6.1 对应源码](https://github.com/ron159/Anettrace/tree/v0.6.1)

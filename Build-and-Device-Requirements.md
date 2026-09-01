@@ -77,13 +77,13 @@ make BPFTOOL=/absolute/path/to/bpftool \
   STATIC=1 TARGET_PLATFORM=android-arm64 pack
 ```
 
-v0.6.0 默认归档名：
+v0.6.1 默认归档名：
 
 ```text
-output/anettrace-0.6.0-android-arm64-dual.tar.bz2
+output/anettrace-0.6.1-android-arm64-dual.tar.bz2
 ```
 
-CI 的依赖、静态链接检查、打包和校验和步骤见 [build-android-arm64.yml](https://github.com/ron159/Anettrace/blob/v0.6.0/.github/workflows/build-android-arm64.yml)。
+CI 的依赖、静态链接检查、打包和校验和步骤见 [build-android-arm64.yml](https://github.com/ron159/Anettrace/blob/v0.6.1/.github/workflows/build-android-arm64.yml)。
 
 ## 安装和普通打包
 
@@ -115,11 +115,11 @@ Smoke test 会检查权限、BTF、CLI 契约，并尝试最小 ICMP 追踪。�
 
 ## 发布资产
 
-[v0.6.0 Release](https://github.com/ron159/Anettrace/releases/tag/v0.6.0) 包含：
+[v0.6.1 Release](https://github.com/ron159/Anettrace/releases/tag/v0.6.1) 包含：
 
-- `anettrace-0.6.0-android-arm64-dual`：可直接推送的 Android 二进制；
-- `anettrace-0.6.0-android-arm64-dual.tar.bz2`：Android 归档；
-- `anettrace-0.6.0-host-tools.tar.bz2`：主机工具；
-- `anettrace-0.6.0-connect-workload-android-arm64`：建连诊断验收 workload；
-- `anettrace-0.6.0-sbom.cdx.json`：CycloneDX SBOM；
+- `anettrace-0.6.1-android-arm64-dual`：可直接推送的 Android 二进制；
+- `anettrace-0.6.1-android-arm64-dual.tar.bz2`：Android 归档；
+- `anettrace-0.6.1-host-tools.tar.bz2`：主机工具；
+- `anettrace-0.6.1-connect-workload-android-arm64`：建连诊断验收 workload；
+- `anettrace-0.6.1-sbom.cdx.json`：CycloneDX SBOM；
 - `SHA256SUMS`：发布资产校验和。

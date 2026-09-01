@@ -2,34 +2,34 @@
 
 本页分别给出 Android 正式版和 Linux 源码构建的最短路径。完整参数和约束见 [[CLI 完整参考|CLI-Reference]]。
 
-## Android：使用 v0.6.0 正式版
+## Android：使用 v0.6.1 正式版
 
 ### 1. 下载并校验
 
 Release 提供可直接推送的 Android arm64 dual 二进制、压缩包、主机工具、测试 workload、SBOM 和校验和：
 
 ```shell
-curl -LO https://github.com/ron159/Anettrace/releases/download/v0.6.0/anettrace-0.6.0-android-arm64-dual
-curl -LO https://github.com/ron159/Anettrace/releases/download/v0.6.0/SHA256SUMS
-grep 'anettrace-0.6.0-android-arm64-dual$' SHA256SUMS | shasum -a 256 -c -
+curl -LO https://github.com/ron159/Anettrace/releases/download/v0.6.1/anettrace-0.6.1-android-arm64-dual
+curl -LO https://github.com/ron159/Anettrace/releases/download/v0.6.1/SHA256SUMS
+grep 'anettrace-0.6.1-android-arm64-dual$' SHA256SUMS | shasum -a 256 -c -
 ```
 
 正式版裸二进制的 SHA-256 是：
 
 ```text
-9eedd36bb16b0abbc817c8a2b875c8b8c4d70eb8df70d6ad6ad0524979817b37
+31411cc9ee12a82332046ad9adffae1bf3db72df64117744507a1543798e96d2
 ```
 
 ### 2. 推送到设备
 
 ```shell
-adb push anettrace-0.6.0-android-arm64-dual /data/local/tmp/anettrace
+adb push anettrace-0.6.1-android-arm64-dual /data/local/tmp/anettrace
 adb shell chmod 0755 /data/local/tmp/anettrace
 adb shell /data/local/tmp/anettrace --version
 adb shell /data/local/tmp/anettrace -h
 ```
 
-期望版本前缀为 `Anettrace 0.6.0`，架构为 `android-arm64`，构建类型为 `dual`。
+期望版本前缀为 `Anettrace 0.6.1`，架构为 `android-arm64`，构建类型为 `dual`。
 
 ### 3. 确认设备能力
 

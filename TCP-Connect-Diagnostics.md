@@ -14,7 +14,7 @@ TCP 建连诊断面向“应用调用 `connect()` 后为什么失败、超时或
 - 已连接且允许 root shell 的目标设备；
 - 一个新的或空的本地输出目录。
 
-正式版资产见 [v0.6.0 Release](https://github.com/ron159/Anettrace/releases/tag/v0.6.0)。脚本不会在运行时下载二进制或 Trace Processor。
+正式版资产见 [v0.6.1 Release](https://github.com/ron159/Anettrace/releases/tag/v0.6.1)。脚本不会在运行时下载二进制或 Trace Processor。
 
 创建独立 Python 环境：
 
@@ -28,7 +28,7 @@ python3 -m venv /tmp/anettrace-connect-venv
 ```shell
 /tmp/anettrace-connect-venv/bin/python tools/diagnose_android_connect.py \
   --package com.example.app \
-  --binary /path/to/anettrace-0.6.0-android-arm64-dual \
+  --binary /path/to/anettrace-0.6.1-android-arm64-dual \
   --trace-processor /path/to/trace_processor_shell \
   --out output/connect-report
 ```

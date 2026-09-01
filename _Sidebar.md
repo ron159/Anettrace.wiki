@@ -12,6 +12,6 @@
 
 ---
 
-- [v0.6.0 Release](https://github.com/ron159/Anettrace/releases/tag/v0.6.0)
+- [v0.6.1 Release](https://github.com/ron159/Anettrace/releases/tag/v0.6.1)
 - [源码仓库](https://github.com/ron159/Anettrace)
 - [问题反馈](https://github.com/ron159/Anettrace/issues)
