@@ -2,36 +2,32 @@
 
 本页分别给出 Android 正式版和 Linux 源码构建的最短路径。完整参数和约束见 [[CLI 完整参考|CLI-Reference]]。
 
-## Android：使用 v0.6.1 正式版
+## Android：使用 v0.8.13 正式版
 
 ### 1. 下载并校验
 
 Release 提供可直接推送的 Android arm64 dual 二进制、压缩包、主机工具、测试 workload、SBOM 和校验和：
 
 ```shell
-curl -LO https://github.com/ron159/Anettrace/releases/download/v0.6.1/anettrace-0.6.1-android-arm64-dual
-curl -LO https://github.com/ron159/Anettrace/releases/download/v0.6.1/SHA256SUMS
-grep 'anettrace-0.6.1-android-arm64-dual$' SHA256SUMS | shasum -a 256 -c -
+curl -fLO https://github.com/ron159/Anettrace/releases/download/v0.8.13/anettrace-0.8.13-android-arm64-dual
+curl -fLO https://github.com/ron159/Anettrace/releases/download/v0.8.13/SHA256SUMS
+grep 'anettrace-0.8.13-android-arm64-dual$' SHA256SUMS | shasum -a 256 -c -
 ```
 
-正式版裸二进制的 SHA-256 是：
-
-```text
-31411cc9ee12a82332046ad9adffae1bf3db72df64117744507a1543798e96d2
-```
+校验值以同一 Release 的 `SHA256SUMS` 为准。
 
 ### 2. 推送到设备
 
 ```shell
-adb push anettrace-0.6.1-android-arm64-dual /data/local/tmp/anettrace
+adb push anettrace-0.8.13-android-arm64-dual /data/local/tmp/anettrace
 adb shell chmod 0755 /data/local/tmp/anettrace
 adb shell /data/local/tmp/anettrace --version
 adb shell /data/local/tmp/anettrace -h
 ```
 
-期望版本前缀为 `Anettrace 0.6.1`，架构为 `android-arm64`，构建类型为 `dual`。
+期望版本前缀为 `Anettrace 0.8.13`，架构为 `android-arm64`，构建类型为 `dual`。
 
-### 3. 确认设备能力
+### 3. 确认设备能力（网络追踪）
 
 ```shell
 adb shell uname -m
@@ -81,7 +77,33 @@ adb shell su -c '/data/local/tmp/anettrace \
 adb pull /data/local/tmp/app-network.pftrace .
 ```
 
-用 [Perfetto UI](https://ui.perfetto.dev/) 打开 `.pftrace`。如需低开销抓取，添加 `--trace-profile sched`；如需完整内核网络阶段，添加 `--trace-detail`。
+用 [Perfetto UI](https://ui.perfetto.dev/) 打开 `.pftrace`。如需低开销抓取，添加 `--trace-profile sched`；如需展开可用网络探针，添加 `--trace-detail`；极简展示使用 `--trace-tags`。
+
+### 6. 仅采集系统（无需 root）
+
+在有系统 Perfetto 权限的 `adb shell` 中：
+
+```sh
+adb shell /data/local/tmp/anettrace --capture-trace --system-trace-only \
+  --duration 10 --output /data/local/tmp/system.pftrace
+adb pull /data/local/tmp/system.pftrace .
+```
+
+该模式不加载 BPF，也不接受 UID/TID 等网络过滤。系统数据源由 profile 或自定义配置决定。
+
+### 7. 生成离线报告
+
+在最新源码仓库中，使用 Python 3.10+：
+
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r skills/anettrace-analysis/requirements.txt
+.venv/bin/python skills/anettrace-analysis/scripts/network_report.py inspect app-network.pftrace
+.venv/bin/python skills/anettrace-analysis/scripts/network_report.py analyze app-network.pftrace \
+  --out report --serve --open
+```
+
+报告生成 HTML/JSON；交互筛选和 Perfetto 定位使用本地服务，Ctrl+C 停止。输入须包含 Anettrace 网络事件。AI 安装及离线 Trace Processor 用法见 [[独立分析 Skill|Analysis-Skill]]。
 
 ## Linux：从源码构建
 
@@ -118,6 +140,9 @@ sudo ./src/anettrace --traffic --proto tcp --uid 1000 --interval 2
 ```
 
 ## 下一步
+
+- 实时速率与历史：[[流量统计|Traffic-Statistics]]
+- 分析已有轨迹：[[离线收发性能报告|Network-Performance-Report]]
 
 - 想理解每个选项：[[CLI 完整参考|CLI-Reference]]
 - 想判断该选哪个分析模式：[[报文追踪与分析模式|Packet-Tracing-and-Diagnostics]]

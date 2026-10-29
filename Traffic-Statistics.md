@@ -1,107 +1,49 @@
 # 线程流量统计
 
-`--traffic` 周期性打印 TCP/UDP 应用层收发字节，并按 PID、TID、进程名、协议、地址族和本地/远端端点分 flow 聚合。它既可单独运行，也可与 `--capture-trace` 同进程运行。
+`--traffic` 保留逐周期追加表格；`--traffic-ui` 提供实时速率、累计量、进程汇总和历史回看，隐含 `--traffic`。两者统计和过滤口径一致。
 
-## 最小示例
+## 使用
 
-```shell
-# 每秒显示所有可归属的 TCP/UDP flow
-sudo ./src/anettrace --traffic
+```sh
+# 交互界面：每秒刷新 UID 10187 的 TCP 流量
+sudo ./src/anettrace --traffic-ui --proto tcp --uid 10187 --interval 1
 
-# 每 2 秒显示 UID 1000 的 TCP flow
-sudo ./src/anettrace --traffic --proto tcp --uid 1000 --interval 2
+# 逐周期表格：每 2 秒报告一次，共 5 次
+sudo ./src/anettrace --traffic --uid 1000 --interval 2 --count 5
 
-# 精确线程过滤；--pid 的语义是 TID
-sudo ./src/anettrace --traffic --pid 24831 --interval 5
+# 精确线程；兼容旧 --pid
+sudo ./src/anettrace --traffic-ui --tid 24831
 ```
 
-`--interval` 默认 1 秒，允许 1–3600 秒。
+支持 TCP/UDP、UID、精确 TID；地址、端口、netns、包长等报文过滤不用于此模式。`--interval` 默认 1 秒，范围 1–3600 秒；`--count` 表示报告次数。
 
-## 表格含义
+## 交互操作
 
-| 列 | 含义 |
+| 按键 | 操作 |
 | --- | --- |
-| `PID` | 线程组 ID（通常理解为进程 ID） |
-| `TID` | 实际执行 send/recv 的线程 ID |
-| `COMM` | 内核记录的线程名，最多显示 16 个字符 |
-| `P` | `TCP` 或 `UDP` |
-| `AF` | 地址族，`4` 或 `6` |
-| `LADDR:PORT` | 本地地址与端口 |
-| `RADDR:PORT` | 远端地址与端口 |
-| `APP_TX_KB` | 该 flow 在当前报告窗口内累计成功发送的应用 payload |
-| `APP_RX_KB` | 该 flow 在当前报告窗口内累计成功接收的应用 payload |
+| `p` / `f` | 进程汇总 / 线程与端点明细 |
+| `j` / `k` | 下移 / 上移列表，或查看较新 / 较早历史 |
+| `h` | 查看列表顶部记录最近 60 次采样，再按一次返回 |
+| `q` / Ctrl+C | 停止；联合采集时保存 trace |
 
-标题中的 `cumulative application payload per flow` 指当前报告区间内按 flow 累计；下一次报告会进入新的区间。若窗口内无数据，会显示 `(no traffic in this interval)`。
+界面适配窄屏，IPv6 端点换行显示；列表按当前速率排序，保留已观察到的空闲记录和累计量。历史保留最近 60 次采样，时间跨度取决于 `--interval`。输出重定向或 `TERM=dumb` 时使用原有追加表格。
 
-## 它统计什么
+交互界面区分 `/s` 当前速率与本次累计，使用 B/KiB/MiB/GiB。旧表格只列出本周期活跃的 flow，`APP_TX_KB/APP_RX_KB` 是该内核记录的累计成功收发量（除以 1024），不是本周期增量；记录被淘汰或清理后可能重新累计。PID 是进程 ID，TID 是执行 I/O 的线程，内核线程名最多 15 字节。
 
-统计来自 TCP/UDP `sendmsg`/`recvmsg` 的成功返回值，表示可归属到线程和 flow 的应用 payload。它不等于 tcpdump/Wireshark 的链路层字节数，也不包含：
+## 同时抓取 Perfetto
 
-- 以太网、IP、TCP/UDP 协议头；
-- SYN、ACK、FIN 等没有应用 payload 的控制包；
-- TCP 重传带来的额外链路字节；
-- 纯内核转发流量；
-- 已到达内核但尚未被应用读取的数据；
-- 失败或未完成系统调用没有成功返回的字节。
-
-因此，适合回答“哪个线程成功读写了多少应用数据”，不适合替代网卡计数器或抓包工具计算线路总流量。
-
-## 支持的过滤器
-
-Traffic 专用通路只支持：
-
-- `--proto tcp` 或 `--proto udp`；
-- `--pid TID`；
-- `--uid UID`。
-
-地址、端口、netns、包长、TCP flags、最小 skb latency 都不支持。下面的命令会被明确拒绝：
-
-```shell
-anettrace --traffic --dport 443
-anettrace --traffic --addr 192.0.2.10
+```sh
+./anettrace --traffic-ui --capture-trace --ring-buffer \
+  --duration 30 --interval 1 --proto tcp --uid 10187 \
+  --output /data/local/tmp/app-network.pftrace
 ```
 
-如果只想看某个服务，优先使用 UID 或执行该网络 I/O 的精确 TID。需要地址/端口过滤时，应改用终端报文追踪或 Perfetto 抓取。
+Ctrl+C 正常结束并保存停止前窗口。不加 `--ring-buffer` 时，`--duration` 到期或达到 `--count` 后停止。详见 [[Perfetto 采集|Perfetto-Trace-Capture]]。
 
-## 控制报告次数
+## 统计口径
 
-```shell
-# 每 2 秒报告一次，共 5 次后退出
-sudo ./src/anettrace --traffic --interval 2 --count 5 --uid 1000
-```
+统计成功 TCP/UDP sendmsg/recvmsg 返回的字节，包含 TLS 记录和应用层协议开销，`MSG_PEEK` 重复读取也计入；不代表网卡线上流量或运营商计费量。收发由不同线程执行时分别归属各自的 TID。UDP 端点不明时保留字节并显示未知。
 
-收到 Ctrl+C 时，程序会先打印最后一个尚未满 `--interval` 的区间，再清理 BPF 资源。若 map 容量不足，会打印 `traffic: ... samples dropped` 警告；此时表中数据不完整，应缩小 UID/TID/协议范围。
+总累计使用独立计数器；进程身份包含启动时间，避免 PID 复用。交互缓存最多保留 4096 个进程实例、16384 个线程/端点身份及各 60 次采样。达到容量、采样失败或内核记录丢失时会提示不完整；未知历史不当作零，明细之和不保证等于总量。
 
-## 同时后台抓取 Perfetto
-
-```shell
-sudo ./src/anettrace \
-  --traffic --capture-trace \
-  --duration 20 --interval 2 \
-  --proto tcp --uid 1000 \
-  --output ./app-network.pftrace
-```
-
-组合模式下：
-
-- 终端只显示流量表，不刷出逐条网络 trace；
-- 网络事件和系统线程状态在后台写入 `.pftrace`；
-- 非环形模式在 `--duration` 到期后保存；
-- `--count` 表示流量报告次数，达到次数也会停止并保存 trace；
-- Ctrl+C 会先打印最后区间，再停止 Perfetto 并生成文件。
-
-持续运行并只保留停止前 30 秒：
-
-```shell
-sudo ./src/anettrace \
-  --traffic --capture-trace --ring-buffer \
-  --duration 30 --interval 2 \
-  --proto tcp --uid 1000 \
-  --output ./app-network-ring.pftrace
-```
-
-更多直采说明见 [[Perfetto 抓取与环形缓冲|Perfetto-Trace-Capture]]。
-
-## 能力要求
-
-Traffic 使用专用 BPF 程序并要求 BTF 构建。目标内核还必须允许挂载对应 TCP/UDP send/recv probes。若只缺少一侧 probe，程序会报 `TCP/UDP send/receive probes are incomplete`，不会输出看似正常但方向不完整的数据。
+需要 BTF 构建及完整的收发 probes。完整界面和容量说明见[仓库文档](https://github.com/ron159/Anettrace/blob/master/docs/traffic-overview-experiment.md)。

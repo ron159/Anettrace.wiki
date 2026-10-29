@@ -1,1 +1,1 @@
-适用于 **Anettrace v0.6.1**（`b0d70a8`） · [Release](https://github.com/ron159/Anettrace/releases/tag/v0.6.1) · [源码](https://github.com/ron159/Anettrace/tree/v0.6.1) · [反馈问题](https://github.com/ron159/Anettrace/issues)
+采集器 **v0.8.13** · 分析 Skill 随 master 更新 · [Release](https://github.com/ron159/Anettrace/releases/latest) · [源码](https://github.com/ron159/Anettrace) · [问题反馈](https://github.com/ron159/Anettrace/issues)

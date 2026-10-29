@@ -21,8 +21,8 @@ sudo ./src/anettrace --addr 192.0.2.10 --detail
 # 指定 UID 的 TCP 流量
 sudo ./src/anettrace --uid 1000 --proto tcp --detail
 
-# 指定精确线程；--pid 的实际语义是 TID
-sudo ./src/anettrace --pid 24831 --proto udp --detail
+# 指定精确线程；旧 --pid 保持同样语义
+sudo ./src/anettrace --tid 24831 --proto udp --detail
 
 # 只看 IP 长度在 1000–1500 字节的 TCP SYN/ACK
 sudo ./src/anettrace --proto tcp --pkt-len 1000-1500 --tcp-flags SA

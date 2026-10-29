@@ -1,6 +1,6 @@
 # CLI 完整参考
 
-以下内容对应 `Anettrace 0.6.1` 正式版实际 `-h`。示例统一使用 `anettrace`；源码构建时可替换为 `./src/anettrace`，Android 上可替换为 `/data/local/tmp/anettrace`。
+以下内容对应 `Anettrace 0.8.13` 正式版实际 `-h`。示例统一使用 `anettrace`；源码构建时可替换为 `./src/anettrace`，Android 上可替换为 `/data/local/tmp/anettrace`。
 
 帮助页末尾还会显示版权、作者 `ron` 和项目地址 `https://github.com/ron159/Anettrace`；本页其余章节按当前公开参数及组合语义整理。
 
@@ -25,7 +25,7 @@ anettrace [过滤条件] [分析或输出模式] [显示与高级选项]
 | `-p, --proto PROTO` | L3/L4 协议 | 常见值：`tcp`、`udp`、`icmp`、`arp` |
 | `--netns INODE` | 网络命名空间 inode | 容器/多 netns 场景 |
 | `--netns-current` | 当前进程所在网络命名空间 | 自动读取 `/proc/self/ns/net` |
-| `--pid TID` | 精确线程 ID | 保留旧参数名，但语义是 TID，不是整个 TGID |
+| `--tid TID` / `--pid TID` | 精确线程 ID | 保留旧参数名，但语义是 TID，不是整个 TGID |
 | `--uid UID` | 当前用户 ID | 支持 `--uid 0`；Perfetto 下仅 UID 0 仍过宽 |
 | `--min-latency US` | skb 最短存活时间，微秒 | 仅支持带报文上下文的模式，并自动启用 latency 展示 |
 | `--pkt-len LEN` | IP 包长度，含 IP header | 单值 `1200` 或范围 `1000-1500` |
@@ -42,6 +42,7 @@ anettrace --uid 10187 --proto tcp --dport 443 --detail
 | 参数 | 作用 |
 | --- | --- |
 | `--traffic` | 按线程和 flow 展示 TCP/UDP 应用层收发字节；可与 `--capture-trace` 同时开启 |
+| `--traffic-ui` | 交互流量界面，隐含 `--traffic`；提供速率、累计量、进程汇总和历史 |
 | `--interval SEC` | 流量刷新间隔，默认 1 秒，范围 1–3600 |
 | `--basic` | 基础模式，不维护 skb 完整生命周期 |
 | `--diag` | 诊断模式，按规则识别异常路径 |
@@ -69,12 +70,23 @@ anettrace --uid 10187 --proto tcp --dport 443 --detail
 | `-t, --trace TARGET` | 开启指定 trace 组或目标 | `-t '?'` 列出当前内核可用目标；`all` 开全部 |
 | `--perfetto-events PATH` | 将网络事件写为 Perfetto 转换用 JSONL | 与直采、traffic 互斥；需要过滤或 `--force` |
 | `--capture-trace` | 直接抓系统 Perfetto 与 Anettrace 网络事件 | 默认 10 秒、`full` profile；终端不打印逐条网络 trace |
+| `--system-trace-only` | 仅系统 Perfetto，不加载 BPF | 必须配合直采；有 Perfetto 权限的 Android shell 无需 root |
 | `--ring-buffer` | 持续运行，只保留停止前 `--duration` 秒 | 必须与 `--capture-trace` 一起使用 |
-| `--trace-detail` | 记录更完整的内核网络阶段 | 仅用于直采或 JSONL 导出 |
+| `--trace-tags` | 极简网络标签，保留包参数与 socket 创建，隐藏箭头和重复概览 | 用于直采/JSONL；与 trace-detail、connect-diagnostics 互斥 |
+| `--trace-detail` | 展开已注册且可挂载的内核网络阶段 | 仅用于直采或 JSONL 导出 |
 | `--connect-diagnostics` | 收集受约束的 TCP connect 诊断证据 | 仅用于直采或 JSONL 导出 |
+| `--wakeup-chain` | 记录网络调用入口的直接唤醒到运行上下文 | 用于直采/JSONL，需要调度 tracepoints |
+| `--rx-context` | 同 skb 获得 socket 证据后补全早期 RX | 用于直采/JSONL，需要 UID，不能与 tid/pid 组合 |
+| `--perfetto-config PATH` | 设备上的自定义 Perfetto textproto | 直采专用；与 trace-profile 互斥 |
 | `--trace-profile PROFILE` | 系统 trace profile | 直采专用，仅 `full` 或 `sched` |
 | `--duration SEC` | 抓取时长或环形保留窗口 | 仅用于直采或 JSONL 导出 |
 | `--output PATH` | 合并后的 `.pftrace` 或已存在目录 | 仅用于直采；不会覆盖已有目标文件 |
+
+默认网络展示为精简模式；`--trace-tags` 选极简，`--trace-detail` 选详细。`--trace-profile` 只选择系统数据源；`--detail` 增加字段，`--force` 放宽范围检查并保留已有过滤条件，均不改变网络粒度。
+
+`--perfetto-config` 必须是可读、非空的普通文件，最多 4 MiB；配置顶层 `duration_ms` 被忽略，时长统一由 `--duration` 或环形模式管理。
+
+`--system-trace-only` 仅接受系统采集、输出和通用选项，不接受 UID/TID、报文过滤、traffic、网络分析或 BPF 控制参数；可组合 `--ring-buffer`、`--trace-profile` 或 `--perfetto-config`。
 
 关键组合规则：
 
@@ -106,7 +118,7 @@ anettrace --uid 10187 --proto tcp --dport 443 --detail
 
 | 参数 | 作用 | 注意事项 |
 | --- | --- | --- |
-| `--force` | 跳过部分安全检查并强制加载 | 可能扩大性能与数据影响范围 |
+| `--force` | 放宽无过滤或宽泛 UID 0 的采集检查 | 保留已有过滤条件，不切换网络粒度 |
 | `--ret` | 显示函数返回值 | 仅在对应 probe 有返回信息时有效 |
 | `--detail` | 显示 PID、网卡等扩展报文信息 | 同时打开 ID 与 mark |
 | `--trace-stack TARGET` | 为指定 trace/组打印调用栈 | 可用目标以 `-t '?'` 为准 |
@@ -126,8 +138,15 @@ anettrace --uid 10187 --proto tcp --dport 443 --detail
 | `--debug` | 显示 Anettrace debug 信息 |
 | `--libbpf-debug` | 显示 libbpf debug 信息 |
 | `--bpf-debug` | `--libbpf-debug` 的兼容别名 |
+| `--bpf-program-debug` | 内核 BPF 调试信息，仅 `BPF_DEBUG` 构建提供 |
 | `-h, --help` | 显示帮助 |
 | `-V, --version` | 显示版本、commit、构建类型和平台 |
+
+## 主机工具与离线分析
+
+`tools/capture_android_trace.py` 支持 `--package` 解析 UID，或直接指定 `--uid` / `--tid`。`--package` 与 `--uid`、`--tid` 与旧 `--pid` 分别互斥；共享 UID 包含全部共享应用。主机 `--profile` 支持 `sched/light/full/long/none`，默认 `sched`。见 [[应用链路采集|Application-Flow-Capture]]。
+
+离线报告的 `inspect/analyze/serve/validate` 及筛选参数由独立 Skill 提供，详见 [[离线报告|Network-Performance-Report]] 与 [[分析 Skill|Analysis-Skill]]。离线 `--pid` 是进程筛选，区别于采集器的历史参数。
 
 ## Traffic 模式的额外限制
 

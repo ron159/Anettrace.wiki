@@ -6,13 +6,15 @@ Anettrace 的可执行文件能否启动、某个 BPF 程序能否加载、目�
 
 基础要求：
 
-- root 权限；
+- eBPF 网络追踪需要 root 权限；
 - 安全策略允许 BPF program load/attach 和必要的内核文件访问；
 - 默认 CO-RE 构建可读取 `/sys/kernel/btf/vmlinux`；
 - KPROBE 路径需要 `KPROBES`/`KPROBE_EVENTS`；
 - fentry/fexit 路径需要 BPF TRACING、BPF trampoline 和目标函数 BTF；
 - Perfetto 直采需要 Android 设备提供 `/system/bin/perfetto`；
-- debugfs/tracefs 必须按目标模式可用。
+- tracefs 可位于 `/sys/kernel/tracing` 或 `/sys/kernel/debug/tracing`。
+
+`--capture-trace --system-trace-only` 仅需设备 Perfetto 权限，不要求 root/BTF/BPF。主机离线分析需 Python 3.10+、Skill 依赖和 Trace Processor，无需设备。
 
 设备快速检查：
 
@@ -77,13 +79,13 @@ make BPFTOOL=/absolute/path/to/bpftool \
   STATIC=1 TARGET_PLATFORM=android-arm64 pack
 ```
 
-v0.6.1 默认归档名：
+v0.8.13 默认归档名：
 
 ```text
-output/anettrace-0.6.1-android-arm64-dual.tar.bz2
+output/anettrace-0.8.13-android-arm64-dual.tar.bz2
 ```
 
-CI 的依赖、静态链接检查、打包和校验和步骤见 [build-android-arm64.yml](https://github.com/ron159/Anettrace/blob/v0.6.1/.github/workflows/build-android-arm64.yml)。
+CI 的依赖、静态链接检查、打包和校验和步骤见 [build-android-arm64.yml](https://github.com/ron159/Anettrace/blob/v0.8.13/.github/workflows/build-android-arm64.yml)。
 
 ## 安装和普通打包
 
@@ -115,11 +117,11 @@ Smoke test 会检查权限、BTF、CLI 契约，并尝试最小 ICMP 追踪。�
 
 ## 发布资产
 
-[v0.6.1 Release](https://github.com/ron159/Anettrace/releases/tag/v0.6.1) 包含：
+[v0.8.13 Release](https://github.com/ron159/Anettrace/releases/tag/v0.8.13) 包含：
 
-- `anettrace-0.6.1-android-arm64-dual`：可直接推送的 Android 二进制；
-- `anettrace-0.6.1-android-arm64-dual.tar.bz2`：Android 归档；
-- `anettrace-0.6.1-host-tools.tar.bz2`：主机工具；
-- `anettrace-0.6.1-connect-workload-android-arm64`：建连诊断验收 workload；
-- `anettrace-0.6.1-sbom.cdx.json`：CycloneDX SBOM；
+- `anettrace-0.8.13-android-arm64-dual`：可直接推送的 Android 二进制；
+- `anettrace-0.8.13-android-arm64-dual.tar.bz2`：Android 归档；
+- `anettrace-0.8.13-host-tools.tar.bz2`：主机工具；
+- `anettrace-0.8.13-connect-workload-android-arm64`：建连诊断验收 workload；
+- `anettrace-0.8.13-sbom.cdx.json`：CycloneDX SBOM；
 - `SHA256SUMS`：发布资产校验和。

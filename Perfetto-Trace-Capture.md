@@ -1,136 +1,101 @@
-# Perfetto 抓取与环形缓冲
+# Perfetto 采集与环形缓冲
 
-Anettrace 有三条不同的时间线输出路径：
+设备端直采生成系统与 Anettrace 网络联合 `.pftrace`；也可仅采系统，或单独导出网络 JSONL 后在主机转换合并。网络采集命令在设备 root shell 中执行。
 
-| 路径 | 适用场景 | 输出 |
-| --- | --- | --- |
-| `--capture-trace` | Android 设备上直接抓系统与网络联合时间线 | 一个 `.pftrace` |
-| `--capture-trace --ring-buffer` | 持续等待问题复现，只保留停止前 N 秒 | 一个尾部窗口 `.pftrace` |
-| `--perfetto-events PATH` | 已有其他系统 trace 工具，只需要 Anettrace 网络事件 | JSONL，主机侧再转换/合并 |
+## 固定时长
 
-终端逐事件的 `--trace TARGET` 是独立入口，不能与 `--capture-trace` 在同一进程组合。
-
-## 直接抓固定时长
-
-默认抓 10 秒，系统 profile 为 `full`，网络事件使用精简模式：
-
-```shell
-./anettrace --capture-trace --uid 10187
+```sh
+./anettrace --capture-trace --uid 10187 --duration 15 \
+  --output /data/local/tmp/app-network.pftrace
 ```
 
-指定时长与文件：
+默认时长 10 秒、系统 profile 为 `full`、网络展示为精简模式。`--output` 接受尚不存在的文件或已有目录；省略时生成带时间戳的文件。拉取后用 [Perfetto UI](https://ui.perfetto.dev/) 打开：
 
-```shell
-./anettrace \
-  --capture-trace \
-  --duration 15 \
-  --uid 10187 \
-  --output /data/local/tmp/browser-network.pftrace
+```sh
+adb pull /data/local/tmp/app-network.pftrace .
 ```
 
-`--output` 可指向一个尚不存在的文件，或一个已经存在的目录。工具不会覆盖已有目标文件。若不指定，程序在当前目录生成带时间戳的 `anettrace-*.pftrace`。
+## 网络展示与系统数据源
 
-抓取必须用 UID、精确 TID、地址、端口、协议等条件限定范围。仅 `--uid 0` 对 Perfetto 仍然过宽，需再加 `--pid` 或报文过滤；只有明确要抓全机时使用 `--force`。
+| 选项 | 内容 |
+| --- | --- |
+| 默认精简 | Socket 创建/关闭、应用调用、TCP 状态与关键收发包 |
+| `--trace-tags` 极简 | Socket 创建、应用调用和关键包；保留参数，隐藏箭头及重复概览 |
+| `--trace-detail` 详细 | 展开探针目录注册且设备可挂载的网络阶段 |
+| `--trace-profile full` | 系统调度、atrace/Binder、CPU/GPU 与进程数据 |
+| `--trace-profile sched` | 系统调度基础数据 |
 
-## 环形缓冲：保存问题发生前的窗口
+`--trace-tags` 与 `--trace-detail`、`--connect-diagnostics` 互斥。系统 profile 与网络粒度独立；`--detail` 仅增加字段，`--force` 放宽范围检查并保留现有过滤条件。关联 ID、系统调用轨道及 SQL 见 [[链路分析|Perfetto-Chain-Analysis]]。
 
-```shell
-./anettrace \
-  --capture-trace --ring-buffer \
-  --duration 30 \
-  --uid 10187 \
-  --output /data/local/tmp/browser-network-ring.pftrace
+## 自定义系统配置
+
+```sh
+./anettrace --capture-trace --uid 10187 --duration 15 \
+  --perfetto-config /data/local/tmp/perfetto_cfg.pbtxt \
+  --output /data/local/tmp/custom.pftrace
 ```
 
-环形模式的语义：
+`--perfetto-config` 与 `--trace-profile` 互斥。配置为设备上的可读非空普通文件，最多 4 MiB；顶层 `duration_ms` 被忽略，采集窗口统一由 Anettrace 管理。需要调度分析时应包含调度与进程数据源。
 
-1. 进程持续运行，不会在 30 秒后自动退出。
-2. `--duration 30` 表示最终最多保留停止前 30 秒。
-3. 问题复现后按 Ctrl+C，或向进程发送 SIGTERM。
-4. Anettrace 停止系统 Perfetto，裁剪网络事件，并原子生成最终文件。
+## 环形抓取
 
-系统侧使用 profile 自带的 Perfetto ring buffer；Anettrace 网络事件环最多占用 64 MiB。若事件速率太高导致缓冲提前覆盖，最终有效窗口可能短于 N 秒，程序会打印网络环覆盖警告。遇到这种情况应增加过滤、关闭 `--trace-detail`，或缩短保留窗口。
-
-不要使用 SIGKILL；它不给进程收尾和生成最终文件的机会。
-
-## 系统 profile 与网络粒度
-
-```shell
-# 较低系统开销：保留 sched/wakeup 等线程状态
-./anettrace --capture-trace --trace-profile sched \
-  --duration 15 --uid 10187 \
-  --output /data/local/tmp/app-sched.pftrace
-
-# 详细网络阶段：TCP/IP、qdisc、NIC、skb clone/free 等
-./anettrace --capture-trace --trace-detail \
-  --duration 15 --uid 10187 \
-  --output /data/local/tmp/app-detail.pftrace
+```sh
+./anettrace --capture-trace --ring-buffer --uid 10187 \
+  --duration 30 --output /data/local/tmp/recent.pftrace
 ```
 
-| 选项 | 改变什么 | 不改变什么 |
-| --- | --- | --- |
-| `--trace-profile full` | atrace/Binder、sched/wakeup、CPU/GPU 与进程统计 | 网络事件粒度 |
-| `--trace-profile sched` | 仅保留低开销线程调度基础数据 | 网络事件粒度 |
-| 默认精简网络模式 | Socket、TCP 状态、应用 I/O、TCP 关键包、UDP DNS/53 收发点 | 系统 profile |
-| `--trace-detail` | 增加完整内核网络阶段 | 系统 profile |
+持续运行，Ctrl+C 或 SIGTERM 后保存最近 30 秒。系统使用 Perfetto ring buffer，网络事件环最多 64 MiB；高流量可能使实际窗口短于指定值，日志会提示覆盖。增加过滤或减少网络粒度可降低事件量。不要用 SIGKILL 结束需要保存的采集。
 
-## 同时显示流量
+可同时显示流量：
 
-```shell
-./anettrace --traffic --capture-trace --ring-buffer \
-  --duration 30 --interval 2 --proto tcp --uid 10187 \
-  --output /data/local/tmp/browser-network.pftrace
+```sh
+./anettrace --traffic-ui --capture-trace --ring-buffer \
+  --duration 30 --proto tcp --uid 10187 \
+  --output /data/local/tmp/traffic.pftrace
 ```
 
-这是受支持的组合：前台按周期显示 `APP_TX_KB/APP_RX_KB`，后台静默记录网络与系统时间线。Ctrl+C 后会先输出最后一个流量窗口，再保存 trace。Traffic 过滤仍限于协议、UID 和精确 TID。
+`--traffic` 也支持联合采集，两者仍只接受协议、UID、TID 过滤。
 
-## 拉取并查看
+## 仅系统采集（无需 root）
 
-```shell
-adb pull /data/local/tmp/browser-network.pftrace .
+在有系统 Perfetto 权限的 `adb shell` 中：
+
+```sh
+./anettrace --capture-trace --system-trace-only --duration 10 \
+  --output /data/local/tmp/system.pftrace
 ```
 
-在 [Perfetto UI](https://ui.perfetto.dev/) 打开文件。网络侧用 `tcp-N`、`dns-N` 或 `udp-N` flow lifetime track 展示；`flow_id` 串联同一 flow 的连续收发事件，详细模式下 `packet_id` 串联同一报文的内核阶段。网络事件保留真实执行线程，NAPI/softirq RX 不会被伪装成应用 reader 线程。
+不检查 root、不加载 BPF、不导出 Anettrace 网络事件。可用 `--trace-profile` 或 `--perfetto-config` 选择数据源，也支持 `--ring-buffer`；不接受 UID/TID、报文过滤、traffic 或网络分析选项。普通 Android 应用身份不一定拥有所需权限。
 
-## 只导出网络 JSONL
+Android 配置和系统临时 trace 分别使用 `/data/misc/perfetto-configs` 与 `/data/misc/perfetto-traces`，完成后复制到调用者可写的 `--output` 并清理临时文件。自定义配置可放在 `/data/local/tmp`。
 
-如果系统 trace 已由其他工具抓取：
+支持 `--notify-fd` 的 Perfetto 等待数据源启动确认；旧版本自动进入前台兼容采集，提示无法确认数据源就绪，时长从进程启动计算。能力探测失败或已经支持该选项时的确认失败仍报错。
 
-```shell
-# 设备端；与系统 trace 使用相同时间窗口
-./anettrace --uid 10000 \
-  --perfetto-events /data/local/tmp/anettrace-events.jsonl \
-  --duration 15
+## 网络 JSONL 与合并
+
+设备端：
+
+```sh
+./anettrace --uid 10187 --perfetto-events /data/local/tmp/events.jsonl --duration 15
 ```
 
-主机端安装项目锁定的 Perfetto Python 依赖并转换：
+主机端，在源码仓库中运行：
 
-```shell
-uv run --with perfetto==0.57.2 python tools/anettrace_to_perfetto.py \
-  anettrace-events.jsonl anettrace.pftrace
-
-uv run --with perfetto==0.57.2 python tools/merge_trace_with_anettrace.py \
-  system.pftrace anettrace.pftrace combined.pftrace \
+```sh
+python3 -m venv .venv
+.venv/bin/pip install -r tools/requirements-perfetto.txt
+.venv/bin/python tools/anettrace_to_perfetto.py events.jsonl network.pftrace
+.venv/bin/python tools/merge_trace_with_anettrace.py system.pftrace network.pftrace combined.pftrace \
   --trace-processor /path/to/trace_processor_shell
 ```
 
-JSONL 只包含 Anettrace 网络轨道；Running/Runnable/Sleeping 等线程状态必须来自系统 Perfetto。`--perfetto-events` 不能和 `--traffic` 或 `--capture-trace` 组合。
+转换器支持 `--trace-tags`。JSONL 只含网络事件，调度状态来自系统 trace。`--perfetto-events` 与直采、traffic 互斥。
 
-## 主机编排器
+## 主机编排
 
-需要主机自动管理 Android Perfetto、Anettrace、simpleperf、外部命令、manifest 和完整性检查时：
-
-```shell
-python tools/capture_android_trace.py \
-  --uid 10123 \
-  --profile full \
-  --simpleperf-app com.example.app \
-  --trace-processor /path/to/trace_processor_shell \
-  --out output/full-with-cpu
+```sh
+python3 tools/capture_android_trace.py --package com.example.app \
+  --anettrace ./anettrace --profile sched --duration 15 --out output/app-flow
 ```
 
-主机脚本的 profile 为 `sched`、`light`、`full`、`long`、`none`，默认 `sched`；它与设备端 `--trace-profile full|sched` 不是同一个参数集合。脚本要求用 `--uid` 或 `--pid` 限定范围，且 `--uid 0` 必须再加 `--pid`。输出目录必须是新的或空目录。
-
-## 数据边界
-
-所有 Perfetto 路径都不读取 packet payload。时间线会按功能保留地址、端口、协议、UID/TID、Socket/flow 标识和内核阶段等诊断元数据。分享 trace 前仍应把它视为可能包含网络拓扑和应用行为的敏感诊断文件。
+主机 `--profile` 为 `sched/light/full/long/none`，默认 `sched`；有别于设备端的 `full/sched`。支持明确的 `--root-command 'su -c'`、simpleperf、外部命令、manifest 和完整性校验；输出目录需为新目录或空目录。应用过滤、直接唤醒与早期 RX 见 [[应用链路采集|Application-Flow-Capture]]；报告入口见 [[离线报告|Network-Performance-Report]]。
